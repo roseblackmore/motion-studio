@@ -1,0 +1,9 @@
+node_modules
+dist
+build
+out
+.cache
+*.log
+.env
+.DS_Store
+.data

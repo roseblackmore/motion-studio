@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion Studio</title>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--panel2:#f0efe9;--ink:#16181d;--mute:#6b7280;--line:#e4e2dc;--accent:#2f5bff;--code:#0f1219;--codeink:#d7dbe6;--bad:#d92d3a;--ok:#12a150}
+@media (prefers-color-scheme:dark){:root{--bg:#101216;--panel:#181b21;--panel2:#20242c;--ink:#eceef3;--mute:#8d94a3;--line:#262a33;--accent:#6f8dff;--code:#0b0d11;--bad:#ff6369;--ok:#3dd68c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",Tahoma,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:flex-end;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--panel);z-index:10}
+h1{font-size:17px;margin:0 auto 4px 0;font-weight:700;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--accent);border:1px solid var(--line);font-weight:600}
+label{display:flex;flex-direction:column;font-size:11.5px;color:var(--mute);gap:3px}
+select,input,textarea{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+header input[type=number]{width:72px}header select{width:138px}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:600 13.5px inherit;cursor:pointer;transition:transform .1s,opacity .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button.sec{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+button.sm{padding:5px 9px;font-size:12px;border-radius:6px}
+button.danger{color:var(--bad)}
+button:hover:not(:disabled){transform:translateY(-1px)}button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+main{flex:1;display:grid;grid-template-columns:1fr 1.15fr 350px;gap:12px;padding:12px 16px;min-height:0;overflow:hidden}
+main.no-inspector{grid-template-columns:1fr 1.25fr}
+@media (max-width:1100px){body{height:auto;overflow:auto}main{grid-template-columns:1fr;overflow:visible}}
+
+.left{display:flex;flex-direction:column;gap:8px;min-height:0}
+.toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--panel);padding:6px 8px;border:1px solid var(--line);border-radius:10px}
+.ai{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ai input[type=text]{flex:1;min-width:160px}
+.chk{flex-direction:row;align-items:center;gap:5px;white-space:nowrap;cursor:pointer}
+.code-wrap{position:relative;flex:1;display:flex;min-height:300px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.code-wrap.dragover{outline:2px dashed var(--accent);outline-offset:-4px}
+#code{flex:1;width:100%;height:100%;resize:none;background:var(--code);color:var(--codeink);border:0;padding:14px;font:13px/1.6 ui-monospace,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+.stage-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.view-wrap{flex:1;min-height:240px;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#80808012 0% 25%, transparent 0% 50%) 50% / 18px 18px;border-radius:10px;padding:8px;overflow:hidden;position:relative}
+.view{position:relative;background:#000;border-radius:8px;overflow:hidden;box-shadow:0 8px 30px #0005;flex-shrink:0}
+#player{width:100%;height:100%}
+
+.hud-overlay{position:absolute;inset:0;pointer-events:none;z-index:5}
+.safe-grid{position:absolute;inset:0;border:1px dashed rgba(255,255,255,.25)}
+.safe-grid::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(111,141,255,.35)}
+.safe-grid::after{content:"";position:absolute;top:50%;left:0;right:0;height:1px;background:rgba(111,141,255,.35)}
+.safe-vertical{position:absolute;left:6%;right:6%;top:12%;bottom:18%;border:1px dashed rgba(255,200,80,.45);border-radius:6px}
+.drag-pin{position:absolute;transform:translate(-50%,-50%);padding:4px 10px;border:1.5px dashed var(--accent);background:rgba(47,91,255,.18);color:#fff;font:600 11px monospace;border-radius:6px;cursor:grab;pointer-events:auto;user-select:none;white-space:nowrap;backdrop-filter:blur(2px)}
+.drag-pin:active{cursor:grabbing;background:rgba(47,91,255,.35)}
+.coord-readout{position:absolute;bottom:8px;left:8px;background:#000b;color:#fff;font:11px monospace;padding:3px 8px;border-radius:6px;pointer-events:none}
+
+.bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;flex-shrink:0}.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.err{margin:0;white-space:pre-wrap;color:var(--bad);font:12px ui-monospace,Consolas,monospace;max-height:90px;overflow:auto;flex-shrink:0}
+a.dl{color:var(--ok);font-weight:700;text-decoration:none;padding:6px 12px;border:1px solid var(--ok);border-radius:8px}
+.mute{color:var(--mute);font-size:12px}
+
+.inspector{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.inspector.hidden{display:none}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);background:var(--panel2)}
+.tab{background:transparent;color:var(--mute);border:0;border-radius:0;padding:10px 4px;font-size:12px;justify-content:center;border-bottom:2px solid transparent}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--panel)}
+.tab-body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.font-item{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:12.5px}
+.sub-item{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.sub-item.selected{border-color:var(--accent)}
+
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(480px,92vw)}
+dialog::backdrop{background:#0008}dialog textarea,dialog input{width:100%;margin:6px 0 12px}dialog li{margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Motion Studio <span class="badge" id="modeBadge">Remotion TSX</span></h1>
+  <label><span data-t="size"></span>
+    <select id="size">
+      <option value="1920x1080" data-t="s1"></option>
+      <option value="1080x1920" data-t="s3"></option>
+      <option value="1280x720" data-t="s2"></option>
+      <option value="1080x1080" data-t="s4"></option>
+      <option value="1080x1350" data-t="s5"></option>
+    </select>
+  </label>
+  <label><span data-t="fps"></span><input id="fps" type="number" value="30" min="1" max="120"></label>
+  <label><span data-t="sec"></span><input id="sec" type="number" value="5" min="1" max="600"></label>
+  <label><span data-t="render"></span><select id="mode"><option value="smooth" data-t="smooth"></option><option value="fast" data-t="fast"></option></select></label>
+  <label><span data-t="lang"></span><select id="lang"><option value="fa">فارسی</option><option value="en">English</option></select></label>
+  <button class="sec" id="toggleInsp" data-t="inspBtn"></button>
+  <button class="sec" id="help" data-t="help"></button>
+  <button class="sec" id="cfg" data-t="aiset"></button>
+  <button id="go" data-t="make"></button>
+</header>
+
+<main id="workspace">
+  <section class="left">
+    <div class="toolbar">
+      <button class="sec sm" id="btnPaste" data-t="paste"></button>
+      <button class="sec sm" id="btnUploadCode" data-t="upCode"></button>
+      <input type="file" id="codeFileInput" accept=".js,.jsx,.ts,.tsx,.html,.htm,.txt" hidden>
+      <button class="sec sm" id="btnCopy" data-t="copy"></button>
+      <select id="tplSelect" style="padding:4px 8px;font-size:12px">
+        <option value="" data-t="tpl"></option>
+        <option value="remotion" data-t="tplRem"></option>
+        <option value="vanilla" data-t="tplJs"></option>
+        <option value="html" data-t="tplHtml"></option>
+      </select>
+    </div>
+    <div class="ai">
+      <input type="text" id="idea" data-tp="idea" aria-label="idea">
+      <label class="chk"><input type="checkbox" id="edit"> <span data-t="edit"></span></label>
+      <button class="sec sm" id="ai" data-t="write"></button>
+    </div>
+    <div class="code-wrap" id="codeWrap">
+      <textarea id="code" dir="ltr" spellcheck="false" aria-label="Code editor"></textarea>
+    </div>
+  </section>
+
+  <section class="stage">
+    <div class="stage-top">
+      <span class="mute" id="dimLabel">1920 × 1080</span>
+      <div class="row">
+        <label class="chk"><input type="checkbox" id="chkGuides" checked> <span data-t="guides"></span></label>
+        <label class="chk"><input type="checkbox" id="chkDragPins" checked> <span data-t="dragPins"></span></label>
+      </div>
+    </div>
+    <div class="view-wrap" id="viewWrap">
+      <div class="view" id="view">
+        <div id="player"></div>
+        <div class="hud-overlay" id="hudOverlay">
+          <div class="safe-grid" id="safeGrid">
+            <div class="safe-vertical" id="safeVertical" hidden></div>
+          </div>
+          <div id="pinsHost"></div>
+          <div class="coord-readout" id="coordReadout" hidden>X: 50% | Y: 82%</div>
+        </div>
+      </div>
+    </div>
+    <pre class="err" id="perr" dir="auto" hidden></pre>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="row">
+      <span id="msg" aria-live="polite" data-t="ready"></span>
+      <button class="sec sm" id="cancel" data-t="cancel" hidden></button>
+      <a class="dl" id="dl" data-t="dl" hidden></a>
+    </div>
+    <pre class="err" id="err" dir="auto" hidden></pre>
+  </section>
+
+  <aside class="inspector" id="inspector">
+    <div class="tabs">
+      <button class="tab active" data-tab="subs" data-t="tabSubs"></button>
+      <button class="tab" data-tab="fonts" data-t="tabFonts"></button>
+      <button class="tab" data-tab="global" data-t="tabGlobal"></button>
+      <button class="tab" data-tab="audio" data-t="tabAudio"></button>
+    </div>
+
+    <div class="tab-body" id="pane-subs">
+      <div class="row" style="justify-content:space-between">
+        <button class="sm" id="addSub" data-t="addSub"></button>
+        <button class="sec sm" id="applyStyleAll" data-t="applyAll"></button>
+      </div>
+      <div id="subsList" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+
+    <div class="tab-body" id="pane-fonts" hidden>
+      <div class="card">
+        <div class="mute" data-t="fontHelp"></div>
+        <button class="sm" id="btnUploadFonts" data-t="upFonts"></button>
+        <input type="file" id="fontFileInput" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
+      </div>
+      <div id="fontsList" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+
+    <div class="tab-body" id="pane-global" hidden>
+      <div class="card">
+        <div class="mute" data-t="globalHelp"></div>
+        <label><span data-t="fontFam"></span><select id="gFont"></select></label>
+        <div class="grid2">
+          <label><span data-t="fontScale"></span><input type="number" id="gScale" value="100" min="25" max="300" step="5"></label>
+          <label><span data-t="txtColor"></span><input type="color" id="gColor" value="#ffffff" style="height:34px;padding:2px"></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="gUseColor"> <span data-t="overrideColor"></span></label>
+        <div class="grid2">
+          <label><span>X Offset (px)</span><input type="number" id="gOffX" value="0" step="5"></label>
+          <label><span>Y Offset (px)</span><input type="number" id="gOffY" value="0" step="5"></label>
+        </div>
+        <div class="grid2">
+          <label><span data-t="strokeW"></span><input type="number" id="gStrokeW" value="0" min="0" max="20" step="1"></label>
+          <label><span data-t="strokeC"></span><input type="color" id="gStrokeC" value="#000000" style="height:34px;padding:2px"></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="gShadow"> <span data-t="dropShadow"></span></label>
+        <button class="sec sm" id="resetGlobal" data-t="reset"></button>
+      </div>
+    </div>
+
+    <div class="tab-body" id="pane-audio" hidden>
+      <div class="card">
+        <div class="mute" data-t="audioHelp"></div>
+        <button class="sm" id="btnUploadAudio" data-t="upAudio"></button>
+        <input type="file" id="audioFileInput" accept=".mp3,.wav,.ogg,.m4a,.aac,.mp4,.webm" hidden>
+        <div id="audioInfo" class="mute"></div>
+        <div class="grid2">
+          <label><span data-t="vol"></span><input type="number" id="aVol" value="100" min="0" max="200" step="5"></label>
+          <label><span data-t="startSec"></span><input type="number" id="aStart" value="0" min="0" max="600" step="0.5"></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="aLoop" checked> <span data-t="loopAudio"></span></label>
+        <button class="sec sm danger" id="removeAudio" data-t="remAudio" hidden></button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="dlg">
+  <h2 style="margin-top:0" data-t="aiset"></h2>
+  <label><span data-t="keys"></span><textarea id="keys" dir="ltr" rows="4" placeholder="AIza..."></textarea></label>
+  <label><span data-t="model"></span><input id="model" dir="ltr" type="text"></label>
+  <div class="mute" id="saved" style="margin-bottom:12px"></div>
+  <div class="row"><button id="save" data-t="save"></button><button class="sec" id="close" data-t="close"></button></div>
+</dialog>
+
+<dialog id="hdlg">
+  <h2 style="margin-top:0" data-t="h0"></h2>
+  <ol>
+    <li data-t="h1"></li><li data-t="h2"></li><li data-t="h3"></li><li data-t="h4"></li>
+  </ol>
+  <div class="row"><button id="hclose" data-t="close"></button></div>
+</dialog>
+
+<script src="/vendor.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const post = async (u, b) => {
+  try {
+    const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b ?? {}) });
+    const j = await r.json();
+    if (!r.ok && !j.error) j.error = "Request failed.";
+    return j;
+  } catch (e) { return { error: "Cannot reach app: " + e.message }; }
+};
+
+const T = {
+  fa: {
+    size:"ابعاد ویدیو", s1:"افقی 1080p (16:9)", s3:"عمودی 9:16 (ریلز/شورتس)", s2:"افقی 720p", s4:"مربع 1:1", s5:"پست 4:5",
+    fps:"فریم (FPS)", sec:"مدت (ثانیه)", render:"سرعت رندر", smooth:"روان (بدون لگ)", fast:"سریع (حداکثر توان)",
+    lang:"زبان", inspBtn:"پنل زیرنویس و فونت", help:"راهنما", aiset:"تنظیمات AI", make:"ساخت ویدیو MP4",
+    paste:"چسباندن کد (Paste)", upCode:"آپلود فایل کد", copy:"کپی کد", tpl:"نمونه کد آماده…",
+    tplRem:"انیمیشن Remotion TSX", tplJs:"جاوا اسکریپت ساده (Canvas)", tplHtml:"کد HTML + CSS + JS",
+    idea:"ایده ویدیو را بنویس تا هوش مصنوعی کدش را بسازد", edit:"تغییر روی کد فعلی", write:"ساخت با AI",
+    guides:"خطوط راهنما", dragPins:"جابه‌جایی زیرنویس با موس",
+    ready:"آماده (پیش‌نمایش لحظه‌ای)", cancel:"لغو", dl:"دانلود ویدیوی MP4",
+    tabSubs:"زیرنویس", tabFonts:"فونت‌ها", tabGlobal:"متن کد", tabAudio:"صدا",
+    addSub:"+ افزودن زیرنویس", applyAll:"اعمال استایل به همه",
+    fontHelp:"چند فونت دلخواه (.ttf, .otf, .woff2) آپلود کنید تا در زیرنویس و کل متن‌های ویدیو استفاده شود.",
+    upFonts:"+ آپلود فونت‌ها",
+    globalHelp:"تغییر هم‌زمان فونت، اندازه و مکان تمام متن‌های نوشته‌شده داخل کد ویدیو (شامل HTML و Canvas):",
+    fontFam:"فونت متن", fontScale:"مقیاس اندازه (%)", txtColor:"رنگ متن", overrideColor:"تغییر رنگ متن‌های کد",
+    strokeW:"ضخامت حاشیه (Stroke)", strokeC:"رنگ حاشیه", dropShadow:"سایه زیر متن", reset:"بازنشانی",
+    audioHelp:"فایل صوتی آپلود کنید (صدای داخل کد نیز به‌طور خودکار در رندر نهایی حفظ می‌شود):",
+    upAudio:"+ آپلود فایل صوتی", vol:"بلندی صدا (%)", startSec:"شروع از ثانیه", loopAudio:"تکرار صدا تا پایان ویدیو", remAudio:"حذف فایل صوتی",
+    q:"در صف انتظار", prep:"در حال آماده‌سازی مرورگر آفلاین", bund:"در حال کامپایل کد و فونت‌ها", rend:"در حال رندر فریم‌ها",
+    cancelled:"لغو شد", done:"ویدیو آماده است!", failed:"خطا در رندر", aiw:"هوش مصنوعی در حال کدنویسی است…", aif:"خطای AI", aiok:"کد ساخته شد.",
+    keys:"کلیدهای Gemini (هر خط یک کلید)", model:"مدل", save:"ذخیره", close:"بستن", nokeys:"کلیدی ذخیره نشده است.", keysn:" کلید ذخیره شده: ",
+    h0:"راهنمای سریع Motion Studio",
+    h1:"هر نوع کدی (Remotion TSX، جاوا اسکریپت ساده Canvas یا HTML/CSS/JS) را در ادیتور بچسبانید یا فایلش را آپلود کنید.",
+    h2:"در پنل تنظیمات می‌توانید چندین فونت آپلود کنید، زیرنویس بسازید و با موس روی صفحه جابه‌جا کنید.",
+    h3:"در حالت عمودی (۹:۱۶) خطوط راهنما فقط در پیش‌نمایش دیده می‌شوند و در خروجی نهایی MP4 حذف می‌شوند.",
+    h4:"صدای داخل کد و فایل صوتی آپلودشده هر دو در ویدیوی نهایی حفظ می‌شوند."
+  },
+  en: {
+    size:"Aspect / Size", s1:"1080p Wide (16:9)", s3:"Vertical 9:16 (Reels)", s2:"720p Wide", s4:"Square 1:1", s5:"Portrait 4:5",
+    fps:"FPS", sec:"Seconds", render:"Render", smooth:"Smooth", fast:"Fast",
+    lang:"Language", inspBtn:"Subtitles & Fonts", help:"Help", aiset:"AI Settings", make:"Render MP4",
+    paste:"Paste Code", upCode:"Upload Code File", copy:"Copy", tpl:"Templates…",
+    tplRem:"Remotion TSX Scene", tplJs:"Plain Vanilla JS Canvas", tplHtml:"HTML + CSS + JS Motion",
+    idea:"Describe your video idea for AI", edit:"Modify current code", write:"Write with AI",
+    guides:"Safe Guides", dragPins:"Drag Subtitles",
+    ready:"Ready (Live Preview)", cancel:"Cancel", dl:"Download MP4",
+    tabSubs:"Subtitles", tabFonts:"Fonts", tabGlobal:"Code Text", tabAudio:"Audio",
+    addSub:"+ Add Subtitle", applyAll:"Apply Style to All",
+    fontHelp:"Upload multiple custom fonts (.ttf, .otf, .woff2) for subtitles and code text.",
+    upFonts:"+ Upload Fonts",
+    globalHelp:"Override font, size, and X/Y position for all text inside your video code (HTML & Canvas):",
+    fontFam:"Font Family", fontScale:"Text Scale (%)", txtColor:"Text Color", overrideColor:"Override code text color",
+    strokeW:"Stroke Width", strokeC:"Stroke Color", dropShadow:"Drop Shadow", reset:"Reset",
+    audioHelp:"Upload an audio track (any audio inside your code is also preserved automatically):",
+    upAudio:"+ Upload Audio", vol:"Volume (%)", startSec:"Start Offset (s)", loopAudio:"Loop audio", remAudio:"Remove Audio",
+    q:"Queued", prep:"Preparing offline renderer", bund:"Bundling code & fonts", rend:"Rendering frames",
+    cancelled:"Cancelled", done:"Done!", failed:"Render failed", aiw:"AI is writing code…", aif:"AI failed", aiok:"Code ready.",
+    keys:"Gemini API keys (one per line)", model:"Model", save:"Save", close:"Close", nokeys:"No keys saved.", keysn:" key(s) saved: ",
+    h0:"Quick Guide",
+    h1:"Paste or upload Remotion TSX, plain Vanilla JS Canvas, or HTML/CSS/JS code.",
+    h2:"Upload custom fonts, add timed subtitles, and drag them directly on the video preview.",
+    h3:"Safe-zone grids and handles appear only in the preview and never in the final MP4.",
+    h4:"Both code audio and uploaded audio tracks are preserved in the final MP4."
+  }
+};
+
+let lang = get("lang", "fa");
+const t = (k) => (T[lang] && T[lang][k]) || T.en[k] || k;
+
+const TEMPLATES = {
+  remotion: `import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+
+export default function Scene() {
+  const frame = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+  const pop = spring({ frame, fps, config: { damping: 12 } });
+  const fade = interpolate(frame, [durationInFrames - 20, durationInFrames], [1, 0], { extrapolateLeft: "clamp" });
+  return (
+    <AbsoluteFill style={{ background: "linear-gradient(135deg,#0f172a,#1e1b4b)", justifyContent: "center", alignItems: "center", opacity: fade }}>
+      <h1 style={{ color: "white", fontSize: 110, fontFamily: "Tahoma, sans-serif", transform: "scale(" + pop + ")", textAlign: "center" }}>Motion Studio</h1>
+    </AbsoluteFill>
+  );
+}`,
+  vanilla: `// Plain JavaScript Canvas Animation (no React or Remotion needed!)
+function draw(ctx, frame, fps, width, height, progress) {
+  ctx.fillStyle = "#090d16";
+  ctx.fillRect(0, 0, width, height);
+
+  const cx = width / 2;
+  const cy = height / 2;
+  const count = 24;
+
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + progress * Math.PI * 4;
+    const radius = Math.min(width, height) * 0.25 + Math.sin(progress * Math.PI * 6 + i) * 45;
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+
+    ctx.beginPath();
+    ctx.arc(x, y, 16, 0, Math.PI * 2);
+    ctx.fillStyle = "hsl(" + ((i * 15 + frame * 3) % 360) + ", 85%, 60%)";
+    ctx.fill();
+  }
+}`,
+  html: `<style>
+  .bg { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at center, #1e293b, #020617); color: #fff; font-family: Tahoma, sans-serif; }
+  .box { padding: 36px 56px; border: 3px solid #38bdf8; border-radius: 24px; font-size: 64px; font-weight: bold; animation: pulse 2s infinite alternate ease-in-out; }
+  @keyframes pulse { from { transform: scale(0.9); box-shadow: 0 0 10px #38bdf844; } to { transform: scale(1.08); box-shadow: 0 0 50px #38bdf8aa; } }
+</style>
+<div class="bg"><div class="box">HTML & CSS Motion</div></div>`
+};
+
+let customFonts = [];
+let subtitles = [];
+let selectedSubId = null;
+let audioCfg = null;
+let globalTypo = {
+  fontFamily: "keep",
+  fontScale: 100,
+  offsetX: 0,
+  offsetY: 0,
+  textColor: "",
+  strokeColor: "#000000",
+  strokeWidth: 0,
+  shadow: false,
+};
+
+try {
+  const savedState = JSON.parse(get("ms_studio_state_v4", "null"));
+  if (savedState) {
+    if (Array.isArray(savedState.subtitles)) subtitles = savedState.subtitles;
+    if (savedState.audioCfg) audioCfg = savedState.audioCfg;
+    if (savedState.globalTypo) globalTypo = { ...globalTypo, ...savedState.globalTypo };
+  }
+} catch {}
+
+const saveStudioState = () => {
+  set("ms_studio_state_v4", JSON.stringify({ subtitles, audioCfg, globalTypo }));
+};
+
+const code = $("#code");
+code.value = get("code", TEMPLATES.remotion);
+for (const k of ["size", "fps", "sec", "mode"]) {
+  $("#" + k).value = get(k, $("#" + k).value);
+  $("#" + k).addEventListener("change", () => { set(k, $("#" + k).value); fitStage(); preview(); });
+}
+
+const cfg = () => {
+  const [width, height] = $("#size").value.split("x").map(Number);
+  const c = (v, a, b, d) => Math.min(b, Math.max(a, Math.round(+v || d)));
+  return { width, height, fps: c($("#fps").value, 1, 120, 30), seconds: c($("#sec").value, 1, 600, 5), mode: $("#mode").value };
+};
+
+function fitStage() {
+  const wrap = $("#viewWrap");
+  const view = $("#view");
+  const { width, height } = cfg();
+  $("#dimLabel").textContent = `${width} × ${height}`;
+  $("#safeVertical").hidden = height <= width;
+  const maxW = Math.max(120, wrap.clientWidth - 20);
+  const maxH = Math.max(180, wrap.clientHeight - 20);
+  const scale = Math.min(maxW / width, maxH / height);
+  view.style.width = Math.round(width * scale) + "px";
+  view.style.height = Math.round(height * scale) + "px";
+}
+new ResizeObserver(fitStage).observe($("#viewWrap"));
+window.addEventListener("resize", fitStage);
+
+const showErr = (el, msg) => { el.textContent = msg || ""; el.hidden = !msg; };
+
+function fontOptionsHtml(selectedVal, includeKeep = true) {
+  const sys = [
+    ...(includeKeep ? [{ val: "keep", label: lang === "fa" ? "پیش‌فرض کد (بدون تغییر)" : "Default (Keep Code Font)" }] : []),
+    { val: "Tahoma", label: "Tahoma" },
+    { val: "Segoe UI", label: "Segoe UI" },
+    { val: "Arial", label: "Arial" },
+    { val: "Consolas", label: "Consolas (Monospace)" },
+  ];
+  const custom = customFonts.map((f) => ({ val: f.family, label: `★ ${f.name}` }));
+  return [...custom, ...sys]
+    .map((o) => `<option value="${o.val}" ${o.val === selectedVal ? "selected" : ""}>${o.label}</option>`)
+    .join("");
+}
+
+function renderFontsUI() {
+  $("#gFont").innerHTML = fontOptionsHtml(globalTypo.fontFamily, true);
+  const list = $("#fontsList");
+  if (!customFonts.length) {
+    list.innerHTML = `<div class="mute">${lang === "fa" ? "هنوز فونت سفارشی آپلود نشده است." : "No custom fonts uploaded yet."}</div>`;
+  } else {
+    list.innerHTML = customFonts
+      .map(
+        (f) => `<div class="font-item"><span><strong>${f.name}</strong> <span class="mute">(${f.file})</span></span><button class="sec sm danger" data-del-font="${f.id}">✕</button></div>`
+      )
+      .join("");
+    list.querySelectorAll("[data-del-font]").forEach((btn) => {
+      btn.onclick = async () => {
+        const res = await post("/api/fonts/delete", { id: btn.dataset.delFont });
+        if (res.fonts) { customFonts = res.fonts; renderFontsUI(); renderSubsUI(); preview(); }
+      };
+    });
+  }
+}
+
+async function loadFonts() {
+  try {
+    const r = await (await fetch("/api/fonts")).json();
+    if (Array.isArray(r.fonts)) customFonts = r.fonts;
+  } catch {}
+  renderFontsUI();
+  renderSubsUI();
+}
+
+function renderDragPins() {
+  const host = $("#pinsHost");
+  const showPins = $("#chkDragPins").checked;
+  host.innerHTML = "";
+  if (!showPins) return;
+
+  subtitles.forEach((cue, idx) => {
+    const pin = document.createElement("div");
+    pin.className = "drag-pin";
+    pin.style.left = cue.x + "%";
+    pin.style.top = cue.y + "%";
+    pin.textContent = `#${idx + 1} (${Math.round(cue.x)}%, ${Math.round(cue.y)}%)`;
+    pin.onpointerdown = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      selectedSubId = cue.id;
+      const view = $("#view");
+      const rect = view.getBoundingClientRect();
+      const readout = $("#coordReadout");
+      readout.hidden = false;
+
+      const onMove = (ev) => {
+        let nx = ((ev.clientX - rect.left) / rect.width) * 100;
+        let ny = ((ev.clientY - rect.top) / rect.height) * 100;
+        nx = Math.min(98, Math.max(2, nx));
+        ny = Math.min(98, Math.max(2, ny));
+        if (Math.abs(nx - 50) < 1.5) nx = 50;
+        if (Math.abs(ny - 50) < 1.5) ny = 50;
+        cue.x = Math.round(nx * 10) / 10;
+        cue.y = Math.round(ny * 10) / 10;
+        pin.style.left = cue.x + "%";
+        pin.style.top = cue.y + "%";
+        pin.textContent = `#${idx + 1} (${cue.x}%, ${cue.y}%)`;
+        readout.textContent = `X: ${cue.x}% | Y: ${cue.y}%`;
+        saveStudioState();
+        preview();
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        readout.hidden = true;
+        renderSubsUI();
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    };
+    host.appendChild(pin);
+  });
+}
+
+function renderSubsUI() {
+  const list = $("#subsList");
+  if (!subtitles.length) {
+    list.innerHTML = `<div class="mute">${lang === "fa" ? "برای افزودن متن یا زیرنویس روی دکمه بالا بزنید." : "Click + Add Subtitle to create a text layer."}</div>`;
+    renderDragPins();
+    return;
+  }
+
+  list.innerHTML = subtitles
+    .map(
+      (s, i) => `
+    <div class="sub-item ${s.id === selectedSubId ? "selected" : ""}" data-sub="${s.id}">
+      <div class="row" style="justify-content:space-between">
+        <strong>#${i + 1}</strong>
+        <button class="sec sm danger" data-del-sub="${s.id}">✕</button>
+      </div>
+      <textarea rows="2" dir="auto" data-field="text" placeholder="${lang === "fa" ? "متن زیرنویس…" : "Subtitle text…"}">${s.text}</textarea>
+      <div class="grid2">
+        <label><span>${lang === "fa" ? "شروع (ثانیه)" : "Start (s)"}</span><input type="number" step="0.1" min="0" data-field="startSec" value="${s.startSec}"></label>
+        <label><span>${lang === "fa" ? "پایان (ثانیه)" : "End (s)"}</span><input type="number" step="0.1" min="0" data-field="endSec" value="${s.endSec}"></label>
+      </div>
+      <div class="grid2">
+        <label><span>${lang === "fa" ? "فونت" : "Font"}</span><select data-field="fontFamily">${fontOptionsHtml(s.fontFamily, false)}</select></label>
+        <label><span>${lang === "fa" ? "سایز (px)" : "Size (px)"}</span><input type="number" min="12" max="220" data-field="fontSize" value="${s.fontSize}"></label>
+      </div>
+      <div class="grid3">
+        <label><span>X (%)</span><input type="number" min="0" max="100" step="0.5" data-field="x" value="${s.x}"></label>
+        <label><span>Y (%)</span><input type="number" min="0" max="100" step="0.5" data-field="y" value="${s.y}"></label>
+        <label><span>${lang === "fa" ? "رنگ" : "Color"}</span><input type="color" data-field="color" value="${s.color}" style="height:32px;padding:2px"></label>
+      </div>
+      <div class="grid3">
+        <label><span>${lang === "fa" ? "کادر پس‌زمینه" : "BG Opacity"}</span><input type="number" min="0" max="1" step="0.1" data-field="bgOpacity" value="${s.bgOpacity}"></label>
+        <label><span>${lang === "fa" ? "دورخط" : "Stroke"}</span><input type="number" min="0" max="15" step="1" data-field="strokeWidth" value="${s.strokeWidth}"></label>
+        <label class="chk" style="margin-top:16px"><input type="checkbox" data-field="bold" ${s.bold ? "checked" : ""}> <span>Bold</span></label>
+      </div>
+    </div>`
+    )
+    .join("");
+
+  list.querySelectorAll("[data-del-sub]").forEach((btn) => {
+    btn.onclick = () => {
+      subtitles = subtitles.filter((x) => x.id !== btn.dataset.delSub);
+      saveStudioState();
+      renderSubsUI();
+      preview();
+    };
+  });
+
+  list.querySelectorAll("[data-sub]").forEach((card) => {
+    const id = card.dataset.sub;
+    const item = subtitles.find((x) => x.id === id);
+    if (!item) return;
+    card.querySelectorAll("[data-field]").forEach((inp) => {
+      const evt = inp.tagName === "TEXTAREA" || inp.type === "number" ? "input" : "change";
+      inp.addEventListener(evt, () => {
+        selectedSubId = id;
+        const f = inp.dataset.field;
+        if (inp.type === "checkbox") item[f] = inp.checked;
+        else if (inp.type === "number") item[f] = Number(inp.value);
+        else item[f] = inp.value;
+        saveStudioState();
+        renderDragPins();
+        preview();
+      });
+    });
+  });
+
+  renderDragPins();
+}
+
+$("#addSub").onclick = () => {
+  const { seconds } = cfg();
+  const defaultFont = customFonts[0]?.family || "Tahoma";
+  const item = {
+    id: Math.random().toString(36).slice(2, 9),
+    text: lang === "fa" ? "متن زیرنویس نمونه" : "Sample Subtitle",
+    startSec: 0,
+    endSec: seconds,
+    fontFamily: defaultFont,
+    fontSize: 56,
+    color: "#ffffff",
+    bgColor: "#000000",
+    bgOpacity: 0.55,
+    strokeColor: "#000000",
+    strokeWidth: 2,
+    shadow: true,
+    bold: true,
+    x: 50,
+    y: 82,
+    align: "center",
+  };
+  subtitles.push(item);
+  selectedSubId = item.id;
+  saveStudioState();
+  renderSubsUI();
+  preview();
+};
+
+$("#applyStyleAll").onclick = () => {
+  if (subtitles.length < 2) return;
+  const src = subtitles.find((x) => x.id === selectedSubId) || subtitles[0];
+  subtitles.forEach((s) => {
+    s.fontFamily = src.fontFamily;
+    s.fontSize = src.fontSize;
+    s.color = src.color;
+    s.bgColor = src.bgColor;
+    s.bgOpacity = src.bgOpacity;
+    s.strokeColor = src.strokeColor;
+    s.strokeWidth = src.strokeWidth;
+    s.shadow = src.shadow;
+    s.bold = src.bold;
+    s.x = src.x;
+    s.y = src.y;
+  });
+  saveStudioState();
+  renderSubsUI();
+  preview();
+};
+
+function syncGlobalInputs() {
+  $("#gFont").value = globalTypo.fontFamily;
+  $("#gScale").value = globalTypo.fontScale;
+  $("#gColor").value = globalTypo.textColor || "#ffffff";
+  $("#gUseColor").checked = Boolean(globalTypo.textColor);
+  $("#gOffX").value = globalTypo.offsetX;
+  $("#gOffY").value = globalTypo.offsetY;
+  $("#gStrokeW").value = globalTypo.strokeWidth;
+  $("#gStrokeC").value = globalTypo.strokeColor;
+  $("#gShadow").checked = Boolean(globalTypo.shadow);
+}
+["gFont", "gScale", "gColor", "gUseColor", "gOffX", "gOffY", "gStrokeW", "gStrokeC", "gShadow"].forEach((id) => {
+  $("#" + id).addEventListener("input", () => {
+    globalTypo = {
+      fontFamily: $("#gFont").value,
+      fontScale: Number($("#gScale").value || 100),
+      textColor: $("#gUseColor").checked ? $("#gColor").value : "",
+      offsetX: Number($("#gOffX").value || 0),
+      offsetY: Number($("#gOffY").value || 0),
+      strokeWidth: Number($("#gStrokeW").value || 0),
+      strokeColor: $("#gStrokeC").value,
+      shadow: $("#gShadow").checked,
+    };
+    saveStudioState();
+    preview();
+  });
+});
+$("#resetGlobal").onclick = () => {
+  globalTypo = { fontFamily: "keep", fontScale: 100, offsetX: 0, offsetY: 0, textColor: "", strokeColor: "#000000", strokeWidth: 0, shadow: false };
+  syncGlobalInputs();
+  saveStudioState();
+  preview();
+};
+
+function renderAudioUI() {
+  if (audioCfg?.file) {
+    $("#audioInfo").textContent = `🎵 ${audioCfg.name || audioCfg.file}`;
+    $("#removeAudio").hidden = false;
+    $("#aVol").value = Math.round((audioCfg.volume ?? 1) * 100);
+    $("#aStart").value = audioCfg.startSec ?? 0;
+    $("#aLoop").checked = Boolean(audioCfg.loop);
+  } else {
+    $("#audioInfo").textContent = lang === "fa" ? "فایل صوتی جداگانه انتخاب نشده است." : "No external audio attached.";
+    $("#removeAudio").hidden = true;
+  }
+}
+["aVol", "aStart", "aLoop"].forEach((id) => {
+  $("#" + id).addEventListener("input", () => {
+    if (!audioCfg) return;
+    audioCfg.volume = Number($("#aVol").value || 100) / 100;
+    audioCfg.startSec = Number($("#aStart").value || 0);
+    audioCfg.loop = $("#aLoop").checked;
+    saveStudioState();
+    preview();
+  });
+});
+$("#removeAudio").onclick = () => {
+  audioCfg = null;
+  saveStudioState();
+  renderAudioUI();
+  preview();
+};
+
+const fileToBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1] || "");
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+
+$("#btnUploadFonts").onclick = () => $("#fontFileInput").click();
+$("#fontFileInput").onchange = async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  const payload = [];
+  for (const f of files) payload.push({ name: f.name, dataBase64: await fileToBase64(f) });
+  const res = await post("/api/fonts/upload", { files: payload });
+  if (res.fonts) { customFonts = res.fonts; renderFontsUI(); renderSubsUI(); preview(); }
+  e.target.value = "";
+};
+
+$("#btnUploadAudio").onclick = () => $("#audioFileInput").click();
+$("#audioFileInput").onchange = async (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const res = await post("/api/audio/upload", { name: f.name, dataBase64: await fileToBase64(f) });
+  if (res.file) {
+    audioCfg = { file: res.file, name: res.name, volume: Number($("#aVol").value || 100) / 100, startSec: Number($("#aStart").value || 0), loop: $("#aLoop").checked };
+    saveStudioState();
+    renderAudioUI();
+    preview();
+  }
+  e.target.value = "";
+};
+
+$("#btnPaste").onclick = async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text) { code.value = text; set("code", code.value); preview(); }
+  } catch {
+    code.focus();
+    document.execCommand("paste");
+  }
+};
+$("#btnCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(code.value); $("#msg").textContent = lang === "fa" ? "کد کپی شد!" : "Copied!"; } catch {}
+};
+$("#btnUploadCode").onclick = () => $("#codeFileInput").click();
+$("#codeFileInput").onchange = async (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  code.value = await f.text();
+  set("code", code.value);
+  preview();
+  e.target.value = "";
+};
+$("#tplSelect").onchange = (e) => {
+  const v = e.target.value;
+  if (v && TEMPLATES[v]) { code.value = TEMPLATES[v]; set("code", code.value); preview(); }
+  e.target.value = "";
+};
+
+const codeWrap = $("#codeWrap");
+codeWrap.addEventListener("dragover", (e) => { e.preventDefault(); codeWrap.classList.add("dragover"); });
+codeWrap.addEventListener("dragleave", () => codeWrap.classList.remove("dragover"));
+codeWrap.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  codeWrap.classList.remove("dragover");
+  const f = e.dataTransfer?.files?.[0];
+  if (f) { code.value = await f.text(); set("code", code.value); preview(); }
+});
+
+let timer, n = 0, seq = 0;
+function run(js) {
+  const deps = MotionPreview.deps, m = { exports: {} };
+  const req = (id) => {
+    if (!deps[id]) throw new Error('Preview supports imports from "react" and "remotion" only.');
+    return deps[id];
+  };
+  new Function("module", "exports", "require", "React", js)(m, m.exports, req, deps.react);
+  if (typeof m.exports.default !== "function") throw new Error("Add `export default` or a component function.");
+  return m.exports.default;
+}
+
+async function preview() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const my = ++seq;
+    const r = await post("/api/compile", { code: code.value });
+    if (my !== seq) return;
+    if (r.label) $("#modeBadge").textContent = r.label;
+    if (r.error) return showErr($("#perr"), r.error);
+    try {
+      const c = cfg();
+      fitStage();
+      MotionPreview.mount($("#player"), {
+        component: run(r.js),
+        width: c.width,
+        height: c.height,
+        fps: c.fps,
+        frames: c.seconds * c.fps,
+        customFonts,
+        typography: globalTypo,
+        subtitles,
+        audio: audioCfg,
+        key: ++n,
+      });
+      showErr($("#perr"), "");
+    } catch (e) {
+      showErr($("#perr"), e.message);
+    }
+  }, 220);
+}
+
+code.addEventListener("input", () => { set("code", code.value); preview(); });
+code.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") { e.preventDefault(); document.execCommand("insertText", false, "  "); }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("#go").click();
+});
+
+const labels = () => ({ queued: t("q"), preparing: t("prep"), bundling: t("bund"), rendering: t("rend") });
+let jobId = null;
+$("#cancel").onclick = () => jobId && post("/api/cancel/" + jobId);
+$("#go").onclick = async () => {
+  $("#go").disabled = true; $("#cancel").hidden = false; $("#dl").hidden = true; showErr($("#err"), ""); $("#fill").style.width = "0";
+  try {
+    const r = await post("/api/render", {
+      code: code.value,
+      ...cfg(),
+      typography: globalTypo,
+      subtitles,
+      audio: audioCfg,
+    });
+    if (r.error) throw new Error(r.error);
+    jobId = r.id;
+    for (;;) {
+      await new Promise((ok) => setTimeout(ok, 350));
+      const j = await (await fetch("/api/job/" + jobId)).json();
+      if (j.error && j.status !== "error") throw new Error(j.error);
+      $("#msg").textContent = labels()[j.status] ? labels()[j.status] + (j.status === "rendering" ? " " + Math.round(j.progress * 100) + "%" : "") : "";
+      $("#fill").style.width = j.progress * 100 + "%";
+      if (j.status === "error") throw new Error(j.error || "Render failed.");
+      if (j.status === "cancelled") { $("#msg").textContent = t("cancelled"); $("#fill").style.width = "0"; break; }
+      if (j.status === "done") {
+        $("#msg").textContent = t("done");
+        $("#dl").href = "/out/" + jobId + ".mp4?download=1";
+        $("#dl").hidden = false;
+        window.open("/out/" + jobId + ".mp4", "_blank");
+        break;
+      }
+    }
+  } catch (e) {
+    showErr($("#err"), e.message);
+    $("#msg").textContent = t("failed");
+  }
+  $("#go").disabled = false;
+  $("#cancel").hidden = true;
+};
+
+$("#ai").onclick = async () => {
+  const prompt = $("#idea").value.trim();
+  if (!prompt) return $("#idea").focus();
+  $("#ai").disabled = true; $("#msg").textContent = t("aiw"); showErr($("#err"), "");
+  const r = await post("/api/ai", { prompt, current: $("#edit").checked ? code.value : "", ...cfg() });
+  if (r.error) { showErr($("#err"), r.error); $("#msg").textContent = t("aif"); }
+  else { code.value = r.code; set("code", r.code); $("#msg").textContent = t("aiok"); preview(); }
+  $("#ai").disabled = false;
+};
+$("#idea").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#ai").click(); });
+
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.onclick = () => {
+    document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
+    tab.classList.add("active");
+    ["subs", "fonts", "global", "audio"].forEach((p) => {
+      $("#pane-" + p).hidden = p !== tab.dataset.tab;
+    });
+  };
+});
+$("#toggleInsp").onclick = () => {
+  $("#inspector").classList.toggle("hidden");
+  $("#workspace").classList.toggle("no-inspector");
+  setTimeout(fitStage, 50);
+};
+$("#chkGuides").onchange = () => { $("#safeGrid").hidden = !$("#chkGuides").checked; };
+$("#chkDragPins").onchange = renderDragPins;
+
+function setLang(l) {
+  lang = T[l] ? l : "fa"; set("lang", lang);
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll("[data-tp]").forEach((e) => { e.placeholder = t(e.dataset.tp); });
+  $("#lang").value = lang;
+  renderFontsUI();
+  renderSubsUI();
+  renderAudioUI();
+}
+
+const showSettings = (s) => { $("#model").value = s.model; $("#saved").textContent = s.keys.length ? s.keys.length + t("keysn") + s.keys.join(", ") : t("nokeys"); };
+$("#cfg").onclick = async () => { showSettings(await post("/api/settings")); $("#dlg").showModal(); };
+$("#close").onclick = () => $("#dlg").close();
+$("#help").onclick = () => $("#hdlg").showModal();
+$("#hclose").onclick = () => $("#hdlg").close();
+$("#lang").onchange = (e) => setLang(e.target.value);
+$("#save").onclick = async () => { const b = { model: $("#model").value }; if ($("#keys").value.trim()) b.keys = $("#keys").value; showSettings(await post("/api/settings", b)); $("#keys").value = ""; };
+
+setLang(lang);
+syncGlobalInputs();
+loadFonts();
+fitStage();
+preview();
+</script>
+</body>
+</html>

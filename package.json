@@ -1,0 +1,67 @@
+{
+  "name": "motion-studio",
+  "version": "4.0.0",
+  "description": "Code in, video out. Offline-ready Remotion & JS Motion Studio with Subtitles, Custom Fonts & Audio.",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.545",
+    "@remotion/renderer": "4.0.545",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.545",
+    "@remotion/player": "4.0.545",
+    "esbuild": "0.28.1"
+  },
+  "devDependencies": {
+    "@remotion/eslint-config-flat": "4.0.545",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "eslint": "10.12.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "app": "electron .",
+    "dist": "electron-builder",
+    "lint": "eslint src && tsc"
+  },
+  "main": "main.cjs",
+  "build": {
+    "appId": "com.motionstudio.app",
+    "productName": "Motion Studio",
+    "asar": false,
+    "files": [
+      "main.cjs",
+      "server.mjs",
+      "worker.mjs",
+      "ai.mjs",
+      "code-adapter.mjs",
+      "app/**",
+      "src/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  },
+  "author": "Motion Studio"
+}
